@@ -1,0 +1,50 @@
+version: "3.9"
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: parroquial_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: parroquial_db
+      MYSQL_USER: parroquial
+      MYSQL_PASSWORD: parroquial123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uparroquial", "-pparroquial123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  parroquial:
+    build: .
+    container_name: parroquial_app
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_TYPE: mysql
+      MYSQL_HOST: db
+      MYSQL_PORT: 3306
+      MYSQL_USER: parroquial
+      MYSQL_PASSWORD: parroquial123
+      MYSQL_DB: parroquial_db
+      SECRET_KEY: ${SECRET_KEY:-cambia-esto-en-produccion}
+      PARISH_NAME: ${PARISH_NAME:-Parroquia San Juan Bautista}
+      PARISH_ADDRESS: ${PARISH_ADDRESS:-Oaxaca de Juárez, Oaxaca}
+      PARISH_PHONE: ${PARISH_PHONE:-(951) 000-0000}
+    ports:
+      - "8000:8000"
+    volumes:
+      - app_data:/app/data
+    command: >
+      sh -c "python -m app.utils.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2"
+
+volumes:
+  mysql_data:
+  app_data:
